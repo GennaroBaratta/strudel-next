@@ -226,15 +226,99 @@ export default function StrudelEditor({
     console.log('✓ Pattern stopped');
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Ctrl/Cmd + Enter to run
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      if (!isPlaying) {
-        runPattern();
-      } else {
-        stopPattern();
+  const evaluateLine = async () => {
+    if (!isReady || !strudelFunctions || !editorRef.current) {
+      setError('Strudel not loaded yet');
+      return;
+    }
+
+    try {
+      setError(null);
+      
+      const textarea = editorRef.current;
+      const cursorPos = textarea.selectionStart;
+      const lines = code.split('\n');
+      
+      // Find which line the cursor is on
+      let charCount = 0;
+      let currentLineIndex = 0;
+      for (let i = 0; i < lines.length; i++) {
+        charCount += lines[i].length + 1; // +1 for newline
+        if (charCount > cursorPos) {
+          currentLineIndex = i;
+          break;
+        }
       }
+      
+      const lineToEvaluate = lines[currentLineIndex].trim();
+      
+      if (lineToEvaluate) {
+        try {
+          // Try to evaluate as Strudel pattern first
+          const result = await strudelFunctions.evaluate(lineToEvaluate);
+          setIsPlaying(true);
+          console.log('✓ Line evaluated:', lineToEvaluate);
+        } catch (err) {
+          // If it fails (e.g., Hydra code), evaluate it as plain JavaScript
+          const errorMsg = err instanceof Error ? err.message : String(err);
+          if (errorMsg.includes('undefined') && errorMsg.includes('pattern')) {
+            // Execute as plain JavaScript in global scope (for Hydra)
+            (0, eval)(lineToEvaluate);
+            console.log('✓ Line executed (Hydra):', lineToEvaluate);
+          } else {
+            throw err;
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error evaluating line:', err);
+      const message = err instanceof Error ? err.message : 'Error evaluating line';
+      setError(message);
+    }
+  };
+
+  const evaluateAll = async () => {
+    if (!isReady || !strudelFunctions) {
+      setError('Strudel not loaded yet');
+      return;
+    }
+
+    try {
+      setError(null);
+      
+      try {
+        // Try to evaluate as Strudel pattern first
+        await strudelFunctions.evaluate(code);
+        setIsPlaying(true);
+        console.log('✓ All code evaluated');
+      } catch (err) {
+        // If it fails (e.g., Hydra code), evaluate it as plain JavaScript
+        const errorMsg = err instanceof Error ? err.message : String(err);
+        if (errorMsg.includes('undefined') && errorMsg.includes('pattern')) {
+          // Execute as plain JavaScript in global scope (for Hydra)
+          (0, eval)(code);
+          console.log('✓ All code executed (Hydra)');
+        } else {
+          throw err;
+        }
+      }
+    } catch (err) {
+      console.error('Error evaluating all code:', err);
+      const message = err instanceof Error ? err.message : 'Error evaluating all code';
+      setError(message);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Ctrl/Cmd + Shift + Enter to evaluate all code
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter') {
+      e.preventDefault();
+      evaluateAll();
+    }
+    // Ctrl/Cmd + Enter to evaluate current line
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      evaluateLine();
     }
   };
 
