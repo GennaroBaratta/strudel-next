@@ -1,6 +1,9 @@
 'use client';
 
+import { controls } from '@strudel/core';
 import { useEffect, useRef, useState } from 'react';
+
+type HydraInitOptions = import('@strudel/hydra').InitHydraOptions;
 
 interface StrudelEditorProps {
   initialCode?: string;
@@ -9,167 +12,164 @@ interface StrudelEditorProps {
 
 // Store Strudel functions globally
 let strudelFunctions: {
-  initStrudel: (options?: any) => void;
-  evaluate: (code: string) => Promise<any>;
+  initStrudel: (options?: { prebake?: () => void }) => void;
+  evaluate: (code: string) => Promise<unknown>;
   hush: () => void;
-  samples: (url: string) => any;
+  samples: (url: string) => unknown;
 } | null = null;
 
 let hydraInstance: any = null;
-let hydraRenderLoop: number | null = null;
+let hydraInitOptions: HydraInitOptions | null = null;
+
+const initHydraClient = async (options: HydraInitOptions = {}) => {
+  if (typeof window === 'undefined') return null;
+
+  const {
+    feedStrudel = false,
+    contextType = 'webgl',
+    pixelRatio = window.devicePixelRatio ?? 1,
+    pixelated = true,
+    ...hydraConfig
+  } = {
+    detectAudio: false,
+    makeGlobal: true,
+    ...options,
+  };
+
+  const nextOptions: HydraInitOptions = {
+    feedStrudel,
+    contextType,
+    pixelRatio,
+    pixelated,
+    ...hydraConfig,
+  };
+
+  if (hydraInitOptions && JSON.stringify(hydraInitOptions) !== JSON.stringify(nextOptions)) {
+    clearHydraClient();
+  }
+  hydraInitOptions = nextOptions;
+
+  const [{ getDrawContext }, { default: Hydra }] = await Promise.all([
+    import('@strudel/draw'),
+    import('hydra-synth'),
+  ]);
+
+  const { canvas } = getDrawContext('hydra-canvas', { contextType, pixelRatio, pixelated });
+
+  if (!hydraInstance) {
+    hydraInstance = new Hydra({
+      canvas,
+      ...hydraConfig,
+    });
+  }
+
+  if (feedStrudel) {
+    const { canvas: strudelCanvas } = getDrawContext();
+    strudelCanvas.style.display = 'none';
+    hydraInstance.synth?.s0?.init({ src: strudelCanvas });
+  }
+
+  return hydraInstance;
+};
+
+const clearHydraClient = () => {
+  hydraInstance?.hush?.();
+  // globalThis.s0?.clear?.();
+  document.getElementById('hydra-canvas')?.remove();
+  // globalThis.speed = controls.speed;
+  // globalThis.shape = controls.shape;
+  hydraInstance = null;
+  hydraInitOptions = null;
+};
+
 
 export default function StrudelEditor({ 
-  initialCode = 'sound("bd sd hh cp")', 
-  height = '400px' 
+  initialCode = 'sound("bd sd hh cp")',  
 }: StrudelEditorProps) {
+  const containerHeight = '100vh';
   const [code, setCode] = useState(initialCode);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 1920, height: 1080 });
   const editorRef = useRef<HTMLTextAreaElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hydraModuleRef = useRef<{ clearHydra?: () => void } | null>(null);
   const isInitializedRef = useRef(false);
-
-  // Set canvas size based on window size
-  useEffect(() => {
-    const updateCanvasSize = () => {
-      setCanvasSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
-    
-    updateCanvasSize();
-    window.addEventListener('resize', updateCanvasSize);
-    return () => window.removeEventListener('resize', updateCanvasSize);
-  }, []);
 
   useEffect(() => {
     // Initialize Strudel and Hydra only once on client side
     const initialize = async () => {
       try {
-        // Dynamically import only on client side
-        if (typeof window === 'undefined') return;
-        
-        // Load Hydra directly
-        const Hydra = (await import('hydra-synth')).default;
-        
-        // Load Strudel modules - import @strudel/web which already includes @strudel/core
-        // to avoid loading core twice
+        if (typeof window === 'undefined' || isInitializedRef.current) {
+          return;
+        }
+
+        isInitializedRef.current = true;
+
         const strudelWeb = await import('@strudel/web');
         const strudelHydra = await import('@strudel/hydra');
-        
-        // Store functions globally
+        const patchedHydraModule = {
+          ...strudelHydra,
+          initHydra: initHydraClient,
+          clearHydra: clearHydraClient,
+        };
+        hydraModuleRef.current = patchedHydraModule;
+
         strudelFunctions = {
           initStrudel: strudelWeb.initStrudel,
           evaluate: strudelWeb.evaluate,
           hush: strudelWeb.hush,
           samples: strudelWeb.samples,
         };
-        
-        // Initialize only once
-        if (!isInitializedRef.current && canvasRef.current) {
-          console.log('Canvas element:', canvasRef.current);
-          console.log('Canvas dimensions:', canvasRef.current.width, canvasRef.current.height);
-          
-          // Initialize Hydra directly with the canvas
-          hydraInstance = new Hydra({
-            canvas: canvasRef.current,
-            detectAudio: false,
-            enableStreamCapture: false,
-            makeGlobal: true, // This exposes all Hydra functions globally
-            autoLoop: true, // Enable automatic rendering
-            width: window.innerWidth,
-            height: window.innerHeight,
-          });
-          
-          console.log('✓ Hydra instance created:', hydraInstance);
-          console.log('Hydra synth:', hydraInstance.synth);
-          console.log('Hydra render function:', hydraInstance.render);
-          console.log('Hydra tick function:', hydraInstance.tick);
-          
-          // Manually start the render loop since autoLoop doesn't seem to work
-          let lastTime = performance.now();
-          const renderLoop = () => {
-            const currentTime = performance.now();
-            const dt = currentTime - lastTime;
-            lastTime = currentTime;
-            
-            // Call tick to update time and render
-            if (hydraInstance && hydraInstance.tick) {
-              hydraInstance.tick(dt);
-            }
-            
-            hydraRenderLoop = requestAnimationFrame(renderLoop);
-          };
-          
-          // Start the loop
-          renderLoop();
-          console.log('✓ Manual render loop started');
-          
-          // Wait for Hydra to be ready
-          await new Promise(resolve => setTimeout(resolve, 500));
-          
-          // Verify that Hydra functions are available
-          if (typeof (window as any).osc !== 'undefined') {
-            console.log('✓ Hydra functions available globally');
-            
-            // Start a test visual to verify rendering
-            try {
-              console.log('Starting animated visual...');
-              (window as any).osc(10, 0.01, 1.4)
-                .rotate(0.5, 0.1)
-                .color(0.9, 0.7, 0.8)
-                .out();
-              
-              // Check if autoLoop is actually running
-              console.log('Hydra autoLoop:', hydraInstance.synth?.tick);
-              console.log('Hydra canvas context:', canvasRef.current?.getContext('webgl2') || canvasRef.current?.getContext('webgl'));
-              
-              // Manually trigger a render to see if it works
-              if (hydraInstance.render) {
-                hydraInstance.render();
-                console.log('✓ Manual render called');
-              }
-              
-              // Try to verify that the render loop is running
-              setTimeout(() => {
-                console.log('Hydra time after 2 seconds:', hydraInstance.synth?.time);
-              }, 2000);
-              
-              console.log('✓ Hydra visual commands executed');
-            } catch (e) {
-              console.error('Error executing Hydra commands:', e);
-            }
-          } else {
-            console.warn('⚠ Hydra functions not available globally');
+
+        await initHydraClient({
+          feedStrudel: true,
+          makeGlobal: true,
+          detectAudio: false,
+          pixelRatio: window.devicePixelRatio ?? 1,
+        });
+
+        const hydraCanvas = document.getElementById('hydra-canvas') as HTMLCanvasElement | null;
+        if (hydraCanvas) {
+          hydraCanvas.style.position = 'absolute';
+          hydraCanvas.style.top = '0';
+          hydraCanvas.style.left = '0';
+          hydraCanvas.style.width = '100%';
+          hydraCanvas.style.height = '100%';
+          hydraCanvas.style.zIndex = '0';
+          hydraCanvas.style.pointerEvents = 'none';
+          hydraCanvas.style.backgroundColor = '#000';
+
+          if (containerRef.current && hydraCanvas.parentElement !== containerRef.current) {
+            containerRef.current.prepend(hydraCanvas);
           }
-          
-          // Add Hydra to Strudel's evalScope
-          // Get evalScope from strudelWeb (which re-exports from core)
-          const evalScope = (strudelWeb as any).evalScope;
-          if (evalScope) {
-            await evalScope(strudelHydra);
-            console.log('✓ Hydra added to Strudel evalScope');
-          } else {
-            console.warn('⚠ evalScope not found, Hydra may not work in Strudel eval context');
-          }
-          
-          // Initialize Strudel
-          strudelFunctions.initStrudel({
-            prebake: () => {
-              strudelFunctions!.samples('github:tidalcycles/dirt-samples');
-            },
-          });
-          
-          isInitializedRef.current = true;
-          setIsReady(true);
-          console.log('✓ Strudel and Hydra initialized');
+
+          console.log('✓ Hydra canvas initialized');
+        } else {
+          console.warn('⚠ Hydra canvas not found after initHydra');
         }
+
+        const evalScope = (strudelWeb as any).evalScope;
+        if (typeof evalScope === 'function') {
+          await evalScope(patchedHydraModule);
+          console.log('✓ Hydra added to Strudel evalScope');
+        } else {
+          console.warn('⚠ evalScope not found, Hydra may not work in Strudel eval context');
+        }
+
+        strudelFunctions.initStrudel({
+          prebake: () => {
+            strudelFunctions!.samples('github:tidalcycles/dirt-samples');
+          },
+        });
+
+        setIsReady(true);
+        setError(null);
+        console.log('✓ Strudel and Hydra initialized');
       } catch (err) {
         console.error('Failed to load Strudel/Hydra:', err);
         setError('Failed to load Strudel/Hydra');
+        isInitializedRef.current = false;
       }
     };
 
@@ -180,13 +180,11 @@ export default function StrudelEditor({
       if (strudelFunctions) {
         strudelFunctions.hush();
       }
-      if (hydraInstance && hydraInstance.hush) {
-        hydraInstance.hush();
-      }
-      if (hydraRenderLoop !== null) {
-        cancelAnimationFrame(hydraRenderLoop);
-        hydraRenderLoop = null;
-      }
+      hydraModuleRef.current?.clearHydra?.();
+      clearHydraClient();
+      hydraModuleRef.current = null;
+      strudelFunctions = null;
+      isInitializedRef.current = false;
     };
   }, []);
 
@@ -207,9 +205,10 @@ export default function StrudelEditor({
       setIsPlaying(true);
       
       console.log('✓ Pattern running');
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error running pattern:', err);
-      setError(err.message || 'Error running pattern');
+      const message = err instanceof Error ? err.message : 'Error running pattern';
+      setError(message);
       setIsPlaying(false);
     }
   };
@@ -235,31 +234,18 @@ export default function StrudelEditor({
   };
 
   return (
-    <div style={{ 
-      position: 'relative', 
-      width: '100vw', 
-      height: '100vh',
-      margin: 0,
-      padding: 0,
-      overflow: 'hidden'
-    }}>
-      {/* Hydra canvas background */}
-      <canvas
-        ref={canvasRef}
-        width={canvasSize.width}
-        height={canvasSize.height}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          zIndex: 0,
-          display: 'block',
-          backgroundColor: '#000', // Add black background to see if canvas is visible
-        }}
-      />
-      
+    <div
+      ref={containerRef}
+      style={{
+        position: 'relative',
+        width: '100vw',
+        height: containerHeight,
+        margin: 0,
+        padding: 0,
+        overflow: 'hidden',
+        backgroundColor: 'transparent',
+      }}
+    >
       {/* Strudel code editor */}
       <textarea
         ref={editorRef}
@@ -271,12 +257,12 @@ export default function StrudelEditor({
           top: 0,
           left: 0,
           width: '100vw',
-          height: '100vh',
+          height: containerHeight,
           margin: 0,
           padding: '20px',
           fontFamily: 'monospace',
           fontSize: '16px',
-          backgroundColor: 'rgba(30, 30, 30, 0.7)',
+          backgroundColor: 'transparent',
           color: '#d4d4d4',
           border: 'none',
           outline: 'none',

@@ -21,7 +21,20 @@ declare module 'hydra-synth' {
 }
 
 declare module '@strudel/hydra' {
-  export function initHydra(options?: { canvas?: HTMLCanvasElement }): void;
+  export interface InitHydraOptions {
+    canvas?: HTMLCanvasElement;
+    src?: string;
+    feedStrudel?: boolean;
+    contextType?: '2d' | 'webgl' | 'webgl2';
+    pixelRatio?: number;
+    pixelated?: boolean;
+    detectAudio?: boolean;
+    makeGlobal?: boolean;
+    [key: string]: any;
+  }
+
+  export function initHydra(options?: InitHydraOptions): Promise<unknown>;
+  export function clearHydra(): void;
   export function osc(freq?: number, sync?: number, offset?: number): any;
   export function noise(scale?: number, offset?: number): any;
   export function shape(sides?: number, radius?: number, smoothing?: number): any;
