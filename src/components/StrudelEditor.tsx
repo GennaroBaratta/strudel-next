@@ -23,6 +23,7 @@ let strudelFunctions: {
 
 let hydraInstance: any = null;
 let hydraInitOptions: HydraInitOptions | null = null;
+let shouldForceContextLoss = false; // Only lose context on actual unmount
 
 const initHydraClient = async (options: HydraInitOptions = {}) => {
   if (typeof window === 'undefined') return null;
@@ -57,6 +58,12 @@ const initHydraClient = async (options: HydraInitOptions = {}) => {
     import('hydra-synth'),
   ]);
 
+  // Clean up any existing canvas with the same ID to prevent duplicates
+  const existingCanvas = document.getElementById('test-canvas');
+  if (existingCanvas && !hydraInstance) {
+    existingCanvas.remove();
+  }
+
   const { canvas } = getDrawContext('test-canvas', { contextType, pixelRatio, pixelated });
 
   if (!hydraInstance) {
@@ -79,13 +86,71 @@ const initHydraClient = async (options: HydraInitOptions = {}) => {
 };
 
 const clearHydraClient = () => {
-  hydraInstance?.hush?.();
-  // globalThis.s0?.clear?.();
-  document.getElementById('test-canvas')?.remove();
-  // globalThis.speed = controls.speed;
-  // globalThis.shape = controls.shape;
-  hydraInstance = null;
-  hydraInitOptions = null;
+  try {
+    // Stop all Hydra rendering
+    hydraInstance?.hush?.();
+    
+    // Clear all sources
+    if (hydraInstance?.synth) {
+      ['s0', 's1', 's2', 's3'].forEach(src => {
+        hydraInstance.synth[src]?.clear?.();
+      });
+    }
+    
+    // Clear global references that Hydra might have set
+    if (typeof window !== 'undefined') {
+      // @ts-ignore
+      delete window.s0;
+      // @ts-ignore
+      delete window.s1;
+      // @ts-ignore
+      delete window.s2;
+      // @ts-ignore
+      delete window.s3;
+    }
+    
+    // Remove canvas and optionally dispose WebGL context
+    const canvas = document.getElementById('test-canvas') as HTMLCanvasElement;
+    if (canvas) {
+      // Only force context loss if we're actually unmounting (not just hot reloading)
+      if (shouldForceContextLoss && hydraInstance) {
+        const gl = (canvas as any).__webglContext || 
+                   canvas.getContext('webgl', { preserveDrawingBuffer: false }) || 
+                   canvas.getContext('webgl2', { preserveDrawingBuffer: false });
+        
+        if (gl) {
+          try {
+            // Clean up WebGL resources
+            const numTextures = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+            for (let i = 0; i < numTextures; i++) {
+              gl.activeTexture(gl.TEXTURE0 + i);
+              gl.bindTexture(gl.TEXTURE_2D, null);
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, null);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+            gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            
+            // Force context loss
+            const ext = gl.getExtension('WEBGL_lose_context');
+            if (ext) {
+              ext.loseContext();
+            }
+          } catch (glErr) {
+            console.warn('Error cleaning WebGL resources:', glErr);
+          }
+        }
+        delete (canvas as any).__webglContext;
+      }
+      canvas.remove();
+    }
+  } catch (err) {
+    console.warn('Error during Hydra cleanup:', err);
+  } finally {
+    hydraInstance = null;
+    hydraInitOptions = null;
+    shouldForceContextLoss = false; // Reset flag
+  }
 };
 
 
@@ -103,6 +168,8 @@ export default function StrudelEditor({
   const containerRef = useRef<HTMLDivElement>(null);
   const hydraModuleRef = useRef<{ clearHydra?: () => void } | null>(null);
   const isInitializedRef = useRef(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const cleanupFunctionsRef = useRef<Array<() => void>>([]);
 
   useEffect(() => {
     // Initialize Strudel and Hydra only once on client side
@@ -189,11 +256,43 @@ export default function StrudelEditor({
 
     // Cleanup on unmount
     return () => {
+      // Set flag to indicate we're truly unmounting, not just hot reloading
+      shouldForceContextLoss = true;
+      
+      // Execute all registered cleanup functions
+      cleanupFunctionsRef.current.forEach(cleanup => {
+        try {
+          cleanup();
+        } catch (err) {
+          console.warn('Error during cleanup:', err);
+        }
+      });
+      cleanupFunctionsRef.current = [];
+      
+      // Stop audio playback and scheduler
       if (strudelFunctions) {
         strudelFunctions.hush();
+        
+        // Stop the scheduler if it exists
+        const sched = strudelFunctions.scheduler || strudelFunctions.getScheduler?.();
+        if (sched?.stop) {
+          sched.stop();
+        }
       }
+      
+      // Close audio context to prevent memory leak
+      if (audioContextRef.current) {
+        audioContextRef.current.close().catch(err => 
+          console.warn('Error closing AudioContext:', err)
+        );
+        audioContextRef.current = null;
+      }
+      
+      // Clear Hydra (will force context loss since shouldForceContextLoss is true)
       hydraModuleRef.current?.clearHydra?.();
       clearHydraClient();
+      
+      // Clear references
       hydraModuleRef.current = null;
       strudelFunctions = null;
       isInitializedRef.current = false;
@@ -243,6 +342,8 @@ export default function StrudelEditor({
   const stopPattern = () => {
     if (!isReady || !strudelFunctions) return;
     
+    // Just hush the pattern - don't stop the scheduler
+    // The scheduler should keep running for smooth transitions
     strudelFunctions.hush();
     setIsPlaying(false);
     setLastPlayedCode('');
