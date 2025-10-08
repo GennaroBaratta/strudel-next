@@ -261,6 +261,8 @@ export default function StrudelEditor({
           resize: 'none',
           boxSizing: 'border-box',
           zIndex: 1,
+          mixBlendMode:'difference',        /* inverts vs Hydra behind */
+          textShadow: '0 0 2px rgba(110,110,110,0.8)' /* subtle glow for legibility */
         }}
         spellCheck={false}
       />
