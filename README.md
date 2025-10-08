@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Strudel Live Coding Playground
+
+An interactive Strudel + Hydra environment built with Next.js 15. The project turns the browser into a real-time audiovisual instrument, showcasing my ability to combine creative coding tooling, modern React patterns, and careful resource management.
+
+## Overview
+
+The playground boots a live Strudel editor inside a Next.js app and pairs it with Hydra's WebGL visuals. Musicians and visualists can improvise rhythmic patterns, update them in sync, and see the visuals react immediately. The implementation focuses on dependable startup/teardown, performance on mobile devices, and a frictionless experience for both keyboard-driven and touch-based performers.
+
+## Highlights
+
+- Tight integration of `@strudel/web` audio patterns with Hydra visuals through a shared evaluation scope.
+- Seamless hot-swapping of patterns using Strudel's scheduler, including scheduled updates while playback continues.
+- Mobile-friendly control surface with animated state feedback (play, update, stop, pending).
+- Robust cleanup logic for WebGL and Web Audio resources to prevent leaks during hot reloads or navigation.
+- Console noise filtering via an optional error suppressor to keep focus on actionable issues while loading remote samples.
+
+## Technical Stack
+
+- Framework: Next.js 15 (App Router, React 19, TypeScript).
+- Audio: `@strudel/web`, `@strudel/core`, GitHub-hosted Dirt samples, Web Audio API scheduler.
+- Visuals: Hydra via `hydra-synth`, patched to share Strudel's canvas and support pixel-perfect scaling.
+- Tooling: Biome for linting/formatting, Tailwind 4/PostCSS pipeline ready for styling extensions.
+
+## Architecture & Notable Decisions
+
+- `StrudelEditor` is a client component that performs progressive initialization of Strudel, Hydra, and shared evaluation scope, delaying heavy imports until the browser context is ready.
+- Hydra setup pins the canvas to the layout root and reuses it across hot reloads while still guaranteeing WebGL context loss on true unmounts.
+- Audio playback and scheduler state are encapsulated in React state to coordinate UI feedback with Strudel's asynchronous evaluation results.
+- A dedicated cleanup routine drains textures, canvases, schedulers, and audio contexts to keep repeated sessions stable—crucial for live performances.
 
 ## Getting Started
 
-First, run the development server:
+1. Ensure you are running Node.js 18.18+ (Next.js 15 requirement).
+2. Install dependencies with `npm install`.
+3. Launch the development server with `npm run dev` and open http://localhost:3000.
+4. For a production preview run `npm run build` followed by `npm start`.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Hydra relies on WebGL; confirm your browser has WebGL enabled. The first playback triggers remote sample downloads, so allow microphone/audio access when the browser prompts.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Using the Playground
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `Ctrl/Cmd + Enter`: evaluate the current line (ideal for Hydra snippets).
+- `Ctrl/Cmd + Shift + Enter`: evaluate the entire buffer.
+- Floating button states: green (ready to play), red (currently playing), orange (code changed and ready to resync), purple (update queued for the next beat).
+- Update the default pattern in `src/app/page.tsx`; pass a different `initialCode` prop to `StrudelEditor` to tailor the session for workshops or demos.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Project Structure
 
-## Learn More
+- `src/app/page.tsx`: boots the editor with a combined Strudel + Hydra starter script.
+- `src/components/StrudelEditor.tsx`: core logic for initialization, evaluation, scheduler control, and UI feedback.
+- `src/components/ErrorSuppressor.tsx`: optional console filter to silence known third-party sample loading warnings.
+- `src/app/layout.tsx`: minimal shell that locks the viewport for fullscreen experiences.
 
-To learn more about Next.js, take a look at the following resources:
+## Future Enhancements
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Add preset management and shareable links for curated audiovisual performances.
+- Introduce collaborative mode via WebRTC or WebSockets for remote jam sessions.
+- Layer in visual preset controls (e.g., toggling Hydra pipelines) without touching code.
+- Package the editor as an embeddable widget for documentation or course material.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## About the Developer
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+I enjoy building expressive tools that bridge engineering rigor with artistic workflows. If your team is exploring creative coding, real-time audio/visual systems, or pushing React beyond dashboards, I would love to chat. Reach me via the contact details in my application or portfolio.
