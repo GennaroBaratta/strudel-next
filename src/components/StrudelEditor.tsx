@@ -54,7 +54,7 @@ const initHydraClient = async (options: HydraInitOptions = {}) => {
     import('hydra-synth'),
   ]);
 
-  const { canvas } = getDrawContext('hydra-canvas', { contextType, pixelRatio, pixelated });
+  const { canvas } = getDrawContext('test-canvas', { contextType, pixelRatio, pixelated });
 
   if (!hydraInstance) {
     hydraInstance = new Hydra({
@@ -64,9 +64,12 @@ const initHydraClient = async (options: HydraInitOptions = {}) => {
   }
 
   if (feedStrudel) {
-    const { canvas: strudelCanvas } = getDrawContext();
-    strudelCanvas.style.display = 'none';
-    hydraInstance.synth?.s0?.init({ src: strudelCanvas });
+    const strudelContext = getDrawContext('test-canvas', { contextType, pixelRatio, pixelated });
+    if (strudelContext) {
+      const { canvas: strudelCanvas } = strudelContext;
+      // strudelCanvas.style.display = 'none';
+      hydraInstance.synth?.s0?.init({ src: strudelCanvas });
+    }
   }
 
   return hydraInstance;
@@ -75,7 +78,7 @@ const initHydraClient = async (options: HydraInitOptions = {}) => {
 const clearHydraClient = () => {
   hydraInstance?.hush?.();
   // globalThis.s0?.clear?.();
-  document.getElementById('hydra-canvas')?.remove();
+  document.getElementById('test-canvas')?.remove();
   // globalThis.speed = controls.speed;
   // globalThis.shape = controls.shape;
   hydraInstance = null;
@@ -129,7 +132,7 @@ export default function StrudelEditor({
           pixelRatio: window.devicePixelRatio ?? 1,
         });
 
-        const hydraCanvas = document.getElementById('hydra-canvas') as HTMLCanvasElement | null;
+        const hydraCanvas = document.getElementById('test-canvas') as HTMLCanvasElement | null;
         if (hydraCanvas) {
           hydraCanvas.style.position = 'absolute';
           hydraCanvas.style.top = '0';
@@ -162,7 +165,9 @@ export default function StrudelEditor({
             strudelFunctions!.samples('github:tidalcycles/dirt-samples');
           },
         });
-
+        if (editorRef.current) {
+          editorRef.current.style.backgroundColor = 'transparent';
+        }
         setIsReady(true);
         setError(null);
         console.log('✓ Strudel and Hydra initialized');
@@ -234,19 +239,6 @@ export default function StrudelEditor({
   };
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        position: 'relative',
-        width: '100vw',
-        height: containerHeight,
-        margin: 0,
-        padding: 0,
-        overflow: 'hidden',
-        backgroundColor: 'transparent',
-      }}
-    >
-      {/* Strudel code editor */}
       <textarea
         ref={editorRef}
         value={code}
@@ -262,7 +254,7 @@ export default function StrudelEditor({
           padding: '20px',
           fontFamily: 'monospace',
           fontSize: '16px',
-          backgroundColor: 'transparent',
+          backgroundColor: 'black',
           color: '#d4d4d4',
           border: 'none',
           outline: 'none',
@@ -272,6 +264,5 @@ export default function StrudelEditor({
         }}
         spellCheck={false}
       />
-    </div>
   );
 }
