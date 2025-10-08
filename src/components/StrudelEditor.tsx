@@ -2,6 +2,7 @@
 
 import { controls } from '@strudel/core';
 import { useEffect, useRef, useState } from 'react';
+import { scheduler } from '@strudel/webaudio'
 
 type HydraInitOptions = import('@strudel/hydra').InitHydraOptions;
 
@@ -13,9 +14,11 @@ interface StrudelEditorProps {
 // Store Strudel functions globally
 let strudelFunctions: {
   initStrudel: (options?: { prebake?: () => void }) => void;
-  evaluate: (code: string) => Promise<unknown>;
+  evaluate: (code: string, options?: { sync?: boolean }) => Promise<unknown>;
   hush: () => void;
   samples: (url: string) => unknown;
+  scheduler?: any;
+  getScheduler?: () => any;
 } | null = null;
 
 let hydraInstance: any = null;
@@ -94,6 +97,8 @@ export default function StrudelEditor({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastPlayedCode, setLastPlayedCode] = useState<string>('');
+  const [isPendingUpdate, setIsPendingUpdate] = useState(false);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const hydraModuleRef = useRef<{ clearHydra?: () => void } | null>(null);
@@ -123,6 +128,8 @@ export default function StrudelEditor({
           evaluate: strudelWeb.evaluate,
           hush: strudelWeb.hush,
           samples: strudelWeb.samples,
+          scheduler: (strudelWeb as any).scheduler,
+          getScheduler: (strudelWeb as any).getScheduler,
         };
 
         await initHydraClient({
@@ -193,7 +200,7 @@ export default function StrudelEditor({
     };
   }, []);
 
-  const runPattern = async () => {
+  const runPattern = async (scheduleSync = false) => {
     if (!isReady || !strudelFunctions) {
       setError('Strudel not loaded yet');
       return;
@@ -202,19 +209,34 @@ export default function StrudelEditor({
     try {
       setError(null);
       
-      // Stop previous pattern
-      strudelFunctions.hush();
-
-      // Evaluate and play the new pattern
-      await strudelFunctions.evaluate(code);
-      setIsPlaying(true);
-      
-      console.log('✓ Pattern running');
+      if (scheduleSync && isPlaying) {
+        // Schedule update on next cycle for smooth transition
+        // Strudel's scheduler automatically swaps patterns on the next query tick
+        // No need to call hush() - just evaluate the new pattern
+        setIsPendingUpdate(true);
+        
+        await strudelFunctions.evaluate(code);
+        setLastPlayedCode(code);
+        setIsPendingUpdate(false);
+        console.log('✓ Pattern updated (scheduled sync)');
+      } else {
+        // Initial play - stop previous pattern first
+        strudelFunctions.hush();
+        
+        // Evaluate and play the new pattern
+        await strudelFunctions.evaluate(code);
+        setIsPlaying(true);
+        setLastPlayedCode(code);
+        setIsPendingUpdate(false);
+        
+        console.log('✓ Pattern running');
+      }
     } catch (err) {
       console.error('Error running pattern:', err);
       const message = err instanceof Error ? err.message : 'Error running pattern';
       setError(message);
       setIsPlaying(false);
+      setIsPendingUpdate(false);
     }
   };
 
@@ -223,7 +245,22 @@ export default function StrudelEditor({
     
     strudelFunctions.hush();
     setIsPlaying(false);
+    setLastPlayedCode('');
+    setIsPendingUpdate(false);
     console.log('✓ Pattern stopped');
+  };
+
+  const handlePlayButtonClick = () => {
+    if (isPlaying && code === lastPlayedCode) {
+      // If playing and code hasn't changed, stop
+      stopPattern();
+    } else if (isPlaying && code !== lastPlayedCode) {
+      // If playing and code changed, schedule update on next cycle
+      runPattern(true);
+    } else {
+      // If stopped, play immediately
+      runPattern(false);
+    }
   };
 
   const evaluateLine = async () => {
@@ -287,10 +324,16 @@ export default function StrudelEditor({
       setError(null);
       
       try {
-        // Try to evaluate as Strudel pattern first
-        await strudelFunctions.evaluate(code);
-        setIsPlaying(true);
-        console.log('✓ All code evaluated');
+        // If already playing, use synchronized update
+        if (isPlaying) {
+          await runPattern(true);
+        } else {
+          // Try to evaluate as Strudel pattern first
+          await strudelFunctions.evaluate(code);
+          setIsPlaying(true);
+          setLastPlayedCode(code);
+          console.log('✓ All code evaluated');
+        }
       } catch (err) {
         // If it fails (e.g., Hydra code), evaluate it as plain JavaScript
         const errorMsg = err instanceof Error ? err.message : String(err);
@@ -323,6 +366,20 @@ export default function StrudelEditor({
   };
 
   return (
+    <div ref={containerRef} style={{ position: 'relative', width: '100vw', height: containerHeight }}>
+      <style>{`
+        @keyframes pulse {
+          0%, 100% {
+            transform: scale(1);
+            opacity: 1;
+          }
+          50% {
+            transform: scale(1.05);
+            opacity: 0.8;
+          }
+        }
+      `}</style>
+      
       <textarea
         ref={editorRef}
         value={code}
@@ -336,6 +393,7 @@ export default function StrudelEditor({
           height: containerHeight,
           margin: 0,
           padding: '20px',
+          paddingBottom: '80px', // Add space for the mobile play button
           fontFamily: 'monospace',
           fontSize: '16px',
           backgroundColor: 'black',
@@ -350,5 +408,69 @@ export default function StrudelEditor({
         }}
         spellCheck={false}
       />
+      
+      {/* Mobile Play/Stop/Update Button */}
+      <button
+        onClick={handlePlayButtonClick}
+        disabled={!isReady || isPendingUpdate}
+        style={{
+          position: 'fixed',
+          bottom: '20px',
+          right: '20px',
+          width: '64px',
+          height: '64px',
+          borderRadius: '50%',
+          backgroundColor: 
+            isPendingUpdate ? '#9333ea' : // Purple when update pending
+            !isPlaying ? '#10b981' : // Green when stopped
+            code !== lastPlayedCode ? '#f59e0b' : // Orange when code changed
+            '#ef4444', // Red when playing unchanged code
+          color: 'white',
+          border: isPendingUpdate ? '3px solid rgba(255, 255, 255, 0.5)' : 'none',
+          fontSize: '24px',
+          fontWeight: 'bold',
+          cursor: isReady && !isPendingUpdate ? 'pointer' : 'not-allowed',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.4)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: isReady && !isPendingUpdate ? 1 : 0.7,
+          transition: 'all 0.2s ease',
+          touchAction: 'manipulation',
+          animation: isPendingUpdate ? 'pulse 1s ease-in-out infinite' : 'none',
+        }}
+        aria-label={
+          isPendingUpdate ? 'Updating...' :
+          !isPlaying ? 'Play' :
+          code !== lastPlayedCode ? 'Update' :
+          'Stop'
+        }
+      >
+        {isPendingUpdate ? '⏳' : !isPlaying ? '▶' : code !== lastPlayedCode ? '↻' : '■'}
+      </button>
+
+      {/* Error Display */}
+      {error && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '20px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: 'rgba(239, 68, 68, 0.9)',
+            color: 'white',
+            padding: '12px 20px',
+            borderRadius: '8px',
+            zIndex: 1001,
+            maxWidth: '90%',
+            fontSize: '14px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+          }}
+        >
+          {error}
+        </div>
+      )}
+    </div>
   );
 }
