@@ -1,38 +1,40 @@
-declare module '@strudel/core' {
-  export const evaluate: (code: string, options?: any) => Promise<any>;
-  export const repl: any;
-  export const Pattern: any;
-  export const controls: any;
-  export const logger: any;
-  export * from '@strudel/core';
+declare module "@strudel/core" {
+  export const evaluate: (code: string, options?: unknown) => Promise<unknown>;
+  export const repl: unknown;
+  export const Pattern: unknown;
+  export const controls: Record<string, unknown>;
+  export const logger: (...args: unknown[]) => void;
+  export const evalScope: (...modules: unknown[]) => Promise<unknown>;
+  export * from "@strudel/core";
 }
 
-declare module '@strudel/webaudio' {
+declare module "@strudel/webaudio" {
   export const initAudioOnFirstClick: () => Promise<void>;
   export const getAudioContext: () => AudioContext;
-  export const scheduler: any;
-  export const webaudioOutput: any;
-  export const getWebAudioOutput: () => any;
-  export * from '@strudel/webaudio';
+  export const scheduler: unknown;
+  export const webaudioOutput: unknown;
+  export const getWebAudioOutput: () => unknown;
+  export * from "@strudel/webaudio";
 }
 
-declare module '@strudel/web' {
+declare module "@strudel/web" {
   export const initStrudel: (options?: {
     prebake?: () => void;
-    [key: string]: any;
-  }) => void;
-  export const evaluate: (code: string) => Promise<any>;
+    [key: string]: unknown;
+  }) => Promise<unknown> | unknown;
+  export const evaluate: (code: string, autoplay?: boolean) => Promise<unknown>;
   export const hush: () => void;
-  export const samples: (url: string, options?: any) => any;
-  export const note: any;
-  export const sound: any;
-  export const s: any;
-  export * from '@strudel/web';
+  export const samples: (url: string, options?: unknown) => unknown;
+  export const note: unknown;
+  export const sound: unknown;
+  export const s: unknown;
+  export const evalScope: (...modules: unknown[]) => Promise<unknown>;
+  export * from "@strudel/web";
 }
 
-declare module '@strudel/repl' {
-  export const repl: any;
-  export const evaluate: (code: string) => Promise<any>;
+declare module "@strudel/repl" {
+  export const repl: unknown;
+  export const evaluate: (code: string) => Promise<unknown>;
   export const initAudioOnFirstClick: () => Promise<void>;
-  export * from '@strudel/repl';
+  export * from "@strudel/repl";
 }

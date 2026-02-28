@@ -40,7 +40,7 @@ Hydra relies on WebGL; confirm your browser has WebGL enabled. The first playbac
 ## Using the Playground
 
 - `Ctrl/Cmd + Enter`: evaluate the current line (ideal for Hydra snippets).
-- `Ctrl/Cmd + Shift + Enter`: evaluate the entire buffer.
+- `Ctrl/Cmd + Shift + Enter`: evaluate the entire buffer, scheduling the update on the next cycle while playback is active.
 - Floating button states: green (ready to play), red (currently playing), orange (code changed and ready to resync), purple (update queued for the next beat).
 - Update the default pattern in `src/app/page.tsx`; pass a different `initialCode` prop to `StrudelEditor` to tailor the session for workshops or demos.
 

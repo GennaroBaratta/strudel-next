@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import StrudelEditor from '@/components/StrudelEditor';
+import { FullscreenStrudelEditor } from "@/components/strudel-editor";
 
 export default function Home() {
   return (
-    <StrudelEditor
+    <FullscreenStrudelEditor
       initialCode={`// Strudel + Hydra
 // Press Ctrl+Enter to play
 await initHydra()
@@ -12,8 +12,7 @@ await initHydra()
 osc(10, 0.1, 0.8).kaleid(4).out()
 
 // Strudel pattern
-sound("bd sd, hh*4").fast(2)`
-        }
+sound("bd sd, hh*4").fast(2)`}
     />
   );
 }

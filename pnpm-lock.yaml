@@ -4,10 +4,18 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@kabelsalat/web@0.4.1':
+    hash: f7f658058d776fba9ee9aeb25b8c3d56ebccb32b66d516ca2137c73c83ef093f
+    path: patches/@kabelsalat__web@0.4.1.patch
+
 importers:
 
   .:
     dependencies:
+      '@strudel/codemirror':
+        specifier: ^1.3.0
+        version: 1.3.0(@codemirror/lint@6.9.4)
       '@strudel/core':
         specifier: ^1.2.6
         version: 1.2.6
@@ -30,8 +38,8 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       next:
-        specifier: 15.5.7
-        version: 15.5.7(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        specifier: 15.5.9
+        version: 15.5.9(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       react:
         specifier: 19.2.0
         version: 19.2.0
@@ -354,8 +362,8 @@ packages:
     peerDependencies:
       nanostores: ^0.9.0 || ^0.10.0 || ^0.11.0
 
-  '@next/env@15.5.7':
-    resolution: {integrity: sha512-4h6Y2NyEkIEN7Z8YxkA27pq6zTkS09bUSYC0xjd0NpwFxjnIKeZEeH591o5WECSmjpUhLn3H2QLJcDye3Uzcvg==}
+  '@next/env@15.5.9':
+    resolution: {integrity: sha512-4GlTZ+EJM7WaW2HEZcyU317tIQDjkQIyENDLxYJfSWlfqguN+dHkZgyQTV/7ykvobU7yEH5gKvreNrH4B6QgIg==}
 
   '@next/swc-darwin-arm64@15.5.7':
     resolution: {integrity: sha512-IZwtxCEpI91HVU/rAUOOobWSZv4P2DeTtNaCdHqLcTJU4wdNXgAySvKa/qJCgR5m6KI8UsKDXtO2B31jcaw1Yw==}
@@ -941,10 +949,9 @@ packages:
     resolution: {integrity: sha512-k1oiVNN4hDK8NcNERSZLQiMfRzEGtfnvZvdBvey3SQbgn8Dcrk0h1I6vpxApjb10PFUflZrgJ2WEZyJQ+5v7YQ==}
     engines: {node: ^18.0.0 || >=20.0.0}
 
-  next@15.5.7:
-    resolution: {integrity: sha512-+t2/0jIJ48kUpGKkdlhgkv+zPTEOoXyr60qXe68eB/pl3CMJaLeIGjzp5D6Oqt25hCBiBTt8wEeeAzfJvUKnPQ==}
+  next@15.5.9:
+    resolution: {integrity: sha512-agNLK89seZEtC5zUHwtut0+tNrc0Xw4FT/Dg+B/VLEo9pAcS9rtTKpek3V6kVcVwsB2YlqMaHdfZL4eLEVYuCg==}
     engines: {node: ^18.18.0 || ^19.8.0 || >= 20.0.0}
-    deprecated: This version has a security vulnerability. Please upgrade to a patched version. See https://nextjs.org/blog/security-update-2025-12-11 for more details.
     hasBin: true
     peerDependencies:
       '@opentelemetry/api': ^1.1.0
@@ -1331,7 +1338,7 @@ snapshots:
     dependencies:
       '@kabelsalat/core': 0.4.0
 
-  '@kabelsalat/web@0.4.1':
+  '@kabelsalat/web@0.4.1(patch_hash=f7f658058d776fba9ee9aeb25b8c3d56ebccb32b66d516ca2137c73c83ef093f)':
     dependencies:
       '@kabelsalat/core': 0.4.0
       '@kabelsalat/lib': 0.4.1
@@ -1358,7 +1365,7 @@ snapshots:
     dependencies:
       nanostores: 0.11.4
 
-  '@next/env@15.5.7': {}
+  '@next/env@15.5.9': {}
 
   '@next/swc-darwin-arm64@15.5.7':
     optional: true
@@ -1450,7 +1457,7 @@ snapshots:
 
   '@strudel/core@1.2.6':
     dependencies:
-      '@kabelsalat/web': 0.4.1
+      '@kabelsalat/web': 0.4.1(patch_hash=f7f658058d776fba9ee9aeb25b8c3d56ebccb32b66d516ca2137c73c83ef093f)
       fraction.js: 5.3.4
 
   '@strudel/draw@1.2.6':
@@ -1993,9 +2000,9 @@ snapshots:
 
   nanostores@0.11.4: {}
 
-  next@15.5.7(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
+  next@15.5.9(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
     dependencies:
-      '@next/env': 15.5.7
+      '@next/env': 15.5.9
       '@swc/helpers': 0.5.15
       caniuse-lite: 1.0.30001774
       postcss: 8.4.31

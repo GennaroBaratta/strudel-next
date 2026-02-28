@@ -1,0 +1,19 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -2,8 +2,14 @@
+   "name": "@kabelsalat/web",
+   "version": "0.4.1",
+   "type": "module",
++  "exports": {
++    ".": {
++      "import": "./dist/index.mjs",
++      "default": "./dist/index.mjs"
++    }
++  },
+   "module": "dist/index.mjs",
+-  "main": "dist/index.js",
++  "main": "dist/index.mjs",
+   "author": "Felix Roos <flix91@gmail.com>",
+   "license": "AGPL-3.0-or-later",
+   "dependencies": {

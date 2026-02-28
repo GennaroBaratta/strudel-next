@@ -1,4 +1,4 @@
-declare module 'hydra-synth' {
+declare module "hydra-synth" {
   export default class Hydra {
     constructor(options?: {
       canvas?: HTMLCanvasElement;
@@ -10,37 +10,57 @@ declare module 'hydra-synth' {
       enableStreamCapture?: boolean;
       numSources?: number;
       numOutputs?: number;
-      extendTransforms?: any[];
+      extendTransforms?: unknown[];
       precision?: string;
-      pb?: any;
+      pb?: unknown;
     });
-    
+
     hush(): void;
     setResolution(width: number, height: number): void;
+    synth?: Record<
+      string,
+      | {
+          clear?: () => void;
+          init?: (options: { src: CanvasImageSource }) => void;
+        }
+      | undefined
+    >;
   }
 }
 
-declare module '@strudel/hydra' {
+declare module "@strudel/hydra" {
   export interface InitHydraOptions {
     canvas?: HTMLCanvasElement;
     src?: string;
     feedStrudel?: boolean;
-    contextType?: '2d' | 'webgl' | 'webgl2';
+    contextType?: "2d" | "webgl" | "webgl2";
     pixelRatio?: number;
     pixelated?: boolean;
     detectAudio?: boolean;
     makeGlobal?: boolean;
-    [key: string]: any;
+    [key: string]: unknown;
   }
 
   export function initHydra(options?: InitHydraOptions): Promise<unknown>;
   export function clearHydra(): void;
-  export function osc(freq?: number, sync?: number, offset?: number): any;
-  export function noise(scale?: number, offset?: number): any;
-  export function shape(sides?: number, radius?: number, smoothing?: number): any;
-  export function gradient(speed?: number): any;
-  export function src(input: any): any;
-  export function solid(r?: number, g?: number, b?: number, a?: number): any;
-  export function voronoi(scale?: number, speed?: number, blending?: number): any;
-  // Add more Hydra functions as needed
+  export function osc(freq?: number, sync?: number, offset?: number): unknown;
+  export function noise(scale?: number, offset?: number): unknown;
+  export function shape(
+    sides?: number,
+    radius?: number,
+    smoothing?: number,
+  ): unknown;
+  export function gradient(speed?: number): unknown;
+  export function src(input: unknown): unknown;
+  export function solid(
+    r?: number,
+    g?: number,
+    b?: number,
+    a?: number,
+  ): unknown;
+  export function voronoi(
+    scale?: number,
+    speed?: number,
+    blending?: number,
+  ): unknown;
 }
